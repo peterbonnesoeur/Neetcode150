@@ -1,287 +1,116 @@
-# Advanced graphs
+# Advanced Graphs
 
-Advanced graph algorithms extend beyond basic traversal and shortest path finding. These algorithms tackle complex problems like finding cycles, detecting strongly connected components, optimizing flow through networks, and solving probabilistic pathfinding. Here are some advanced graph concepts and algorithms commonly used in more specialized areas of software engineering, computer science, and operations research:
+**One-liner.** When basic BFS/DFS/Dijkstra aren't enough: SCCs, shortest paths with negatives, MSTs, network flow, and Eulerian paths.
 
-### 1. Strongly Connected Components (SCC)
+## Visual
+```
+SCC (strongly connected components):       MST:
+                                              ●━2━●
+   A ─→ B ─→ C                                ┃   ┃
+   ↑    ↓    ↓                                3   1     keep edges that
+   F ←─ E ←─ D                                ┃   ┃     don't form a cycle
+                                              ●━━━●     (Kruskal: sort by w, union)
+   SCCs: {A,B,E,F},  {C,D}
+   condensation graph:    {A,B,E,F} → {C,D}    ← always a DAG
 
-In a **directed graph**, a **strongly connected component** (SCC) is a maximal subgraph where every pair of vertices is reachable from each other. Identifying SCCs is useful in applications such as compiler optimization, deadlock detection, and network analysis.
-
-#### Kosaraju’s Algorithm
-
-**Description**: Kosaraju’s algorithm finds all SCCs in a directed graph in O(V + E) time using two depth-first searches (DFS) and a stack.
-
-**Steps**:
-1. Perform DFS on the original graph and push each vertex onto a stack after it finishes.
-2. Reverse the direction of all edges in the graph.
-3. Perform DFS on the reversed graph in the order of vertices in the stack, collecting SCCs.
-
-**Code Example**:
-
-```python
-def kosaraju_scc(graph, V):
-    # Step 1: Fill the stack with nodes in finishing order
-    def dfs(v):
-        visited[v] = True
-        for neighbor in graph[v]:
-            if not visited[neighbor]:
-                dfs(neighbor)
-        stack.append(v)
-
-    # Step 2: Transpose the graph
-    def transpose_graph():
-        transposed = [[] for _ in range(V)]
-        for v in range(V):
-            for neighbor in graph[v]:
-                transposed[neighbor].append(v)
-        return transposed
-
-    # Step 3: Collect SCCs in the transposed graph
-    def dfs_transposed(v):
-        visited[v] = True
-        component.append(v)
-        for neighbor in transposed_graph[v]:
-            if not visited[neighbor]:
-                dfs_transposed(neighbor)
-
-    # Fill stack with finish times
-    visited = [False] * V
-    stack = []
-    for i in range(V):
-        if not visited[i]:
-            dfs(i)
-
-    # Transpose the graph
-    transposed_graph = transpose_graph()
-
-    # DFS on transposed graph in stack order
-    visited = [False] * V
-    sccs = []
-    while stack:
-        v = stack.pop()
-        if not visited[v]:
-            component = []
-            dfs_transposed(v)
-            sccs.append(component)
-
-    return sccs
+Topological sort = linearization of a DAG (build/dep order)
 ```
 
-**Time Complexity**: O(V + E)
+## Mental model
+These algorithms are the **production-grade graph toolkit**: SCCs power compiler optimizers and dataflow analysis; topo sort runs every build system and Airflow DAG; MST underlies network design; max-flow underlies bipartite matching, image segmentation, and traffic routing. The interview question is usually "I gave you a weird graph problem — recognize which classical reduction it is."
 
----
+## Recognize it
+- "strongly connected components", "compress directed graph into a DAG"
+- "shortest path with negative weights" / "detect negative cycle"
+- "all-pairs shortest path", V ≤ ~500
+- "minimum spanning tree" / "connect all cities with min cost"
+- "max bipartite matching" / "max flow"
+- "must use every edge exactly once" → Eulerian
+- "swim in rising water" / "minimum effort path" → modified Dijkstra
+- "alien dictionary" → topo sort on inferred edges
 
-### 2. Maximum Flow (Ford-Fulkerson & Edmonds-Karp Algorithms)
+## Choose by problem
+| Need | Algorithm | Time |
+|---|---|---|
+| SCCs (directed) | Tarjan or Kosaraju | O(V+E) |
+| shortest path, negatives allowed | Bellman-Ford | O(V·E) |
+| detect negative cycle | Bellman-Ford (extra relaxation) | O(V·E) |
+| all-pairs shortest | Floyd-Warshall | O(V³) |
+| MST sparse | Kruskal (sort + UF) | O(E log E) |
+| MST dense | Prim with heap | O(E log V) |
+| max flow | Dinic | O(V²·E) |
+| bipartite matching | Hopcroft-Karp | O(E·√V) |
+| Eulerian path/circuit | Hierholzer | O(E) |
+| 2nd-shortest, k-shortest | Yen / modified Dijkstra | O(K·E log V) |
 
-**Maximum Flow** is the maximum amount of flow that can be pushed from a source node to a sink node in a flow network, where each edge has a capacity.
+## Skeletons (sketches, not full implementations)
 
-#### Ford-Fulkerson Algorithm
-
-**Description**: The Ford-Fulkerson algorithm computes the maximum flow by repeatedly finding augmenting paths and adding flow along these paths.
-
-**Steps**:
-1. Start with zero flow.
-2. While there’s an augmenting path from source to sink with remaining capacity, increase flow along the path.
-3. Use DFS or BFS to find augmenting paths.
-
-**Code Example** (BFS for finding paths, also known as Edmonds-Karp algorithm):
-
+**Bellman-Ford**:
 ```python
-from collections import deque
-
-def bfs(capacity, flow, source, sink, parent):
-    visited = set()
-    queue = deque([source])
-    visited.add(source)
-
-    while queue:
-        u = queue.popleft()
-        for v in range(len(capacity)):
-            if v not in visited and capacity[u][v] - flow[u][v] > 0:  # remaining capacity
-                parent[v] = u
-                visited.add(v)
-                queue.append(v)
-                if v == sink:
-                    return True
-    return False
-
-def ford_fulkerson(capacity, source, sink):
-    V = len(capacity)
-    flow = [[0] * V for _ in range(V)]
-    parent = [-1] * V
-    max_flow = 0
-
-    while bfs(capacity, flow, source, sink, parent):
-        path_flow = float('Inf')
-        s = sink
-
-        while s != source:
-            path_flow = min(path_flow, capacity[parent[s]][s] - flow[parent[s]][s])
-            s = parent[s]
-
-        v = sink
-        while v != source:
-            u = parent[v]
-            flow[u][v] += path_flow
-            flow[v][u] -= path_flow
-            v = parent[v]
-
-        max_flow += path_flow
-
-    return max_flow
+dist = [inf]*n; dist[src] = 0
+for _ in range(n - 1):
+    for u, v, w in edges:
+        if dist[u] + w < dist[v]:
+            dist[v] = dist[u] + w
+# one more pass: any relaxation = negative cycle exists
 ```
 
-**Time Complexity**:
-- **Edmonds-Karp**: O(V * E^2) using BFS for finding augmenting paths.
-
----
-
-### 3. Minimum Cut
-
-The **minimum cut** of a graph is the smallest set of edges that, if removed, would disconnect the source from the sink. This is closely related to maximum flow, as the max-flow min-cut theorem states that the maximum flow in a flow network is equal to the total weight of the edges in a minimum cut.
-
-**Approach**:
-- Use Ford-Fulkerson or Edmonds-Karp to find maximum flow.
-- Find all reachable nodes from the source in the residual graph, and edges connecting these to non-reachable nodes are part of the minimum cut.
-
-**Application**: Minimum cuts are used in image segmentation, network reliability, and clustering.
-
----
-
-### 4. All-Pairs Shortest Path (Floyd-Warshall Algorithm)
-
-**Description**: Floyd-Warshall finds the shortest paths between all pairs of vertices in a weighted graph, including handling negative weights (but not negative cycles).
-
-**Code Example**:
-
+**Floyd-Warshall**:
 ```python
-def floyd_warshall(graph, V):
-    dist = [[float('inf')] * V for _ in range(V)]
-    for u in range(V):
-        dist[u][u] = 0
-
-    for u, v, weight in graph:
-        dist[u][v] = weight
-
-    for k in range(V):
-        for i in range(V):
-            for j in range(V):
-                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
-
-    return dist
+for k in range(n):
+    for i in range(n):
+        for j in range(n):
+            dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
 ```
 
-**Time Complexity**: O(V^3)
-
----
-
-### 5. A* Search Algorithm
-
-**Description**: A* is a pathfinding algorithm that uses heuristics to guide its search, aiming to find the shortest path more efficiently than Dijkstra’s. It’s commonly used in games and AI for navigation.
-
-**Heuristic Function**: A* uses a heuristic function `h(n)` that estimates the cost to reach the target from node `n`.
-
-**Code Example** (with a simple Manhattan distance heuristic for a grid):
-
+**Kruskal (MST)**:
 ```python
-from heapq import heappop, heappush
-
-def a_star(graph, start, goal, heuristic):
-    open_set = []
-    heappush(open_set, (0, start))
-    came_from = {}
-    g_score = {start: 0}
-    f_score = {start: heuristic(start, goal)}
-
-    while open_set:
-        _, current = heappop(open_set)
-        
-        if current == goal:
-            path = []
-            while current in came_from:
-                path.append(current)
-                current = came_from[current]
-            path.reverse()
-            return path
-
-        for neighbor, weight in graph[current]:
-            tentative_g_score = g_score[current] + weight
-            if neighbor not in g_score or tentative_g_score < g_score[neighbor]:
-                came_from[neighbor] = current
-                g_score[neighbor] = tentative_g_score
-                f_score[neighbor] = g_score[neighbor] + heuristic(neighbor, goal)
-                heappush(open_set, (f_score[neighbor], neighbor))
-
-    return None  # Path not found
+edges.sort(key=lambda e: e[2])
+uf = UnionFind(n); cost = 0
+for u, v, w in edges:
+    if uf.union(u, v): cost += w
 ```
 
-**Time Complexity**: Depends on the heuristic but generally O(E).
+**Tarjan SCC (skeleton — DFS w/ low-link)**:
+- DFS with discovery time `disc[u]`, low-link `low[u]`, stack of "open" nodes.
+- On backtrack, if `low[u] == disc[u]`, pop stack down to `u` — that's one SCC.
 
----
-
-### 6. Cycle Detection in Directed and Undirected Graphs
-
-Cycle detection is essential for understanding dependencies, deadlock detection, and ensuring acyclic properties in graphs.
-
-#### For Directed Graphs
-
-**Algorithm**: Use DFS with a recursion stack to detect cycles in directed graphs.
-
-**Code Example**:
-
+**Modified Dijkstra (path-weight = max edge / effort)**:
 ```python
-def detect_cycle_directed(graph, V):
-    visited = [False] * V
-    rec_stack = [False] * V
-
-    def dfs(v):
-        visited[v] = True
-        rec_stack[v] = True
-
-        for neighbor in graph[v]:
-            if not visited[neighbor] and dfs(neighbor):
-                return True
-            elif rec_stack[neighbor]:
-                return True
-
-        rec_stack[v] = False
-        return False
-
-    for node in range(V):
-        if not visited[node] and dfs(node):
-            return True
-    return False
+# instead of dist[v] = dist[u] + w
+# use   dist[v] = min(dist[v], max(dist[u], w))
+# heap pops by current "max edge so far"
 ```
 
-#### For Undirected Graphs
+## Variants (one line each)
+- **Swim in rising water** — Dijkstra where path cost = max cell value seen.
+- **Path with min effort** — Dijkstra with `effort = max(effort, |diff|)`.
+- **Cheapest flights within K stops** — Bellman-Ford limited to K+1 relaxations.
+- **Reconstruct itinerary** — Hierholzer's algorithm; DFS with sorted neighbors, append on backtrack.
+- **Alien dictionary** — build edges from adjacent word pairs at first differing char; topo sort.
+- **Min cost to connect points** — Prim on complete graph using Manhattan distance.
+- **Network delay time** — plain Dijkstra; answer = `max(dist)`.
+- **Critical connections (bridges)** — Tarjan; edge is a bridge if `low[v] > disc[u]`.
+- **Word ladder II** — BFS to build level layers, then DFS the layers backward to enumerate paths.
 
-**Algorithm**: Use DFS, ensuring you don’t backtrack to the immediate parent.
+## Edge cases
+- disconnected graph in shortest-path problems — return `inf` / `-1` for unreachable
+- negative cycle reachable from source → no finite shortest path (must detect & report)
+- Floyd-Warshall: diagonal init to 0, missing edges to `inf`; watch `inf + w` overflow in non-Python langs
+- MST on disconnected graph → minimum spanning **forest**
+- multigraphs (parallel edges) — keep all in adjacency list; matters for Eulerian
+- Hierholzer needs the graph to be Eulerian — check degree parity (undirected) or in/out (directed) first
+- Tarjan with **self-loops** — handle `disc[v] != -1 and v on stack` correctly
 
-**Code Example**:
+## Complexity recap
+- Bellman-Ford: O(V·E) — fine up to V·E ~ 10⁷
+- Floyd-Warshall: O(V³) — only viable for V ≤ ~500
+- Tarjan/Kosaraju: O(V+E)
+- Dinic: ~O(V²·E) (much better on unit-capacity bipartite: O(E·√V))
 
-```python
-def detect_cycle_undirected(graph, V):
-    visited = [False] * V
-
-    def dfs(v, parent):
-        visited[v] = True
-        for neighbor in graph[v]:
-            if not visited[neighbor]:
-                if dfs(neighbor, v):
-                    return True
-            elif neighbor != parent:
-                return True
-        return False
-
-    for node in range(V):
-        if not visited[node] and dfs(node, -1):
-            return True
-    return False
-```
-
-**Time Complexity**: O(V + E) for both algorithms.
-
----
-
-### 7. Traveling Salesman Problem (TSP)
-
-The **Traveling Salesman Problem** (TSP) is a classic optimization problem that seeks the shortest possible route visiting each city exactly once and returning to the
+## Gotchas
+- Dijkstra **fails on negative edges** even if no negative cycle — use Bellman-Ford.
+- Tarjan recursion can exceed Python's recursion limit on large V — `sys.setrecursionlimit` or iterative.
+- For "k stops" problems, naive Dijkstra is wrong (a shorter prefix may have more stops); use state `(cost, node, stops_left)`.
+- Kruskal needs Union-Find with **path compression**; without it, you're at O(E·V).
+- For shortest path in DAG, **topo sort + relax in order** is O(V+E) — beats Dijkstra.

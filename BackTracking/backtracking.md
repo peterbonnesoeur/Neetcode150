@@ -1,241 +1,139 @@
 # Backtracking
 
-**Backtracking** is an algorithmic technique used for solving problems incrementally by building potential solutions and abandoning ("backtracking" from) solutions as soon as it becomes clear that they cannot lead to a valid or optimal answer. This approach is often used for **combinatorial problems** where multiple solutions or paths are possible, such as generating permutations, subsets, or solving constraint-based puzzles.
+**One-liner.** DFS over choices with **undo** — try, recurse, untry.
 
-Backtracking is generally implemented using a **recursive approach**, and it tries each possible option at each step, going deeper only if the current option still satisfies the problem constraints. If a constraint is violated, the algorithm backtracks to explore other options.
-
-The logic of backtracking, follows a general pattern that can be summarized into the following steps:
-
-### 1. **Choice**:
-At each step, you have a set of choices. These could be which element to add to a permutation, which path to take in a maze, which value to assign to a variable in a puzzle, etc. In the permutation example, the choice is which remaining element to add next to the current permutation.
-
-### 2. **Constraints**:
-There are constraints that must be respected. In a permutation, a key constraint is that no element can appear more than once. In other types of problems, constraints could be more complex, like the rules of Sudoku, the safe path in a maze, or the valid subset in a combination problem.
-
-### 3. **Goal**:
-There is a clear goal to be reached, which determines when a solution is complete. In permutations, the goal is reached when a permutation includes all the original elements exactly once. In other problems, the goal could be reaching the end of a maze, satisfying all conditions of a puzzle, or finding all possible combinations that meet certain criteria.
-
-
-### Key Concepts in Backtracking
-
-1. **Decision Tree**: Backtracking often explores solutions by constructing a decision tree. Each node represents a state, and each branch represents a possible choice that leads to a new state.
-  
-2. **Pruning**: Pruning is an optimization in backtracking where branches of the tree that cannot lead to valid solutions are "pruned" early, reducing the number of recursive calls and improving efficiency.
-
-3. **Base Case and Recursive Case**: The base case is the condition where the solution is complete or invalid, and backtracking stops. The recursive case is where the algorithm explores further by making choices.
-
-### Common Problems Solved by Backtracking
-
-1. **Permutations**
-2. **Subsets (Power Set)**
-3. **N-Queens Problem**
-4. **Sudoku Solver**
-5. **Combination Sum**
-6. **Rat in a Maze**
-7. **Word Search on a Grid**
-
-Let's discuss each problem type with explanations, examples, and code to understand how backtracking is applied.
-
----
-
-### 1. **Permutations of a List**
-
-**Problem**: Given a list of unique integers, generate all possible permutations.
-
-**Example**:
+## Visual
 ```
-Input: [1, 2, 3]
-Output: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+Subsets of [1,2,3] (each element: in / out):
+
+                       []
+                  /          \
+                [1]            []
+              /    \         /    \
+           [1,2]   [1]     [2]     []
+           / \     / \     / \     / \
+        [1,2,3] [1,2] [1,3] [1] [2,3] [2] [3] []
+
+Each leaf = one subset; the recursion tree has 2³ = 8 leaves.
+
+Pruning  (N-queens):
+   col=0  col=1  col=2  col=3
+     Q                              place
+     ✗     ✗     Q                  next valid col
+     ✗     Q     ✗                  diagonal check
+   ...
+   if no valid col → BACKTRACK (pop, try next at previous level)
 ```
 
-**Solution Approach**:
-- Use backtracking to build permutations by picking one element at a time.
-- Use a temporary list to build each permutation.
-- If all elements are used, add the permutation to the result list.
+## Mental model
+Backtracking is **DFS with state mutation that you religiously undo**. In production, it's how SAT/SMT solvers, regex engines, and game-tree AIs explore configuration space. The art is in **pruning**: every constraint you check *before* recursing collapses a whole subtree. Without pruning, you're just brute-forcing slowly.
 
-**Code Example**:
+## Recognize it
+- "**all** subsets / permutations / combinations"
+- "find **all** paths / ways"
+- "N-queens" / "Sudoku" / constraint puzzle
+- "word search" on grid
+- "partition into ..."
+- "expression to reach target"
 
+If the problem asks "**how many**" or "**is there one**", consider DP first — backtracking gives you everything, which is overkill.
+
+## Pick this over...
+| Instead of | Use backtracking when |
+|---|---|
+| DP | you need to **enumerate** solutions, not just count/check |
+| BFS | search tree is deep & narrow, not wide |
+| greedy | order of decisions matters AND must be revisited |
+| brute force | pruning is possible (most cases) |
+
+## Universal skeleton
 ```python
-def permute(nums):
-    def backtrack(path, used, res):
-        if len(path) == len(nums):
-            res.append(path[:])
-            return
-        
-        for i in range(len(nums)):
-            if used[i]:
-                continue
-            path.append(nums[i])
-            used[i] = True
-            backtrack(path, used, res)
-            path.pop()  # Undo the choice
-            used[i] = False  # Mark as unused
-    
-    result = []
-    backtrack([], [False] * len(nums), result)
-    return result
-
-# Example usage
-print(permute([1, 2, 3]))
+def backtrack(path, choices, state):
+    if is_solution(path):
+        out.append(path[:])         # COPY — path is mutated
+        return                      # or continue, depending on problem
+    for c in candidates(state):
+        if not feasible(c, state): continue   # pruning
+        path.append(c); apply(c, state)
+        backtrack(path, choices, state)
+        path.pop();    undo(c, state)         # the "back" in backtracking
 ```
 
-**Time Complexity**: O(n * n!), where `n` is the number of elements. Generating all permutations involves `n!` permutations, and copying each permutation takes O(n) time.
+## Subset / permutation / combination — the three patterns
 
----
-
-### 2. **Subsets (Power Set)**
-
-**Problem**: Given a set of distinct integers, generate all possible subsets (the power set).
-
-**Example**:
-```
-Input: [1, 2, 3]
-Output: [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
-```
-
-**Solution Approach**:
-- Use backtracking to include or exclude each element.
-- Recursively explore subsets that include the current element, then backtrack to explore subsets that exclude it.
-
-**Code Example**:
-
+**Subsets (each element: in or out)**:
 ```python
-def subsets(nums):
-    def backtrack(start, path, res):
-        res.append(path[:])  # Add current subset
-        for i in range(start, len(nums)):
-            path.append(nums[i])
-            backtrack(i + 1, path, res)
-            path.pop()  # Undo the choice
-    
-    result = []
-    backtrack(0, [], result)
-    return result
-
-# Example usage
-print(subsets([1, 2, 3]))
+def dfs(i, path):
+    if i == len(nums):
+        out.append(path[:]); return
+    path.append(nums[i]); dfs(i+1, path); path.pop()   # take
+    dfs(i+1, path)                                      # skip
 ```
 
-**Time Complexity**: O(2^n), where `n` is the number of elements. Each element has two choices: included or excluded.
-
----
-
-### 3. **N-Queens Problem**
-
-**Problem**: Place `n` queens on an `n x n` chessboard such that no two queens threaten each other.
-
-**Example**:
-```
-Input: n = 4
-Output: [
-  [".Q..", "...Q", "Q...", "..Q."],
-  ["..Q.", "Q...", "...Q", ".Q.."]
-]
-```
-
-**Solution Approach**:
-- Use backtracking to place queens row by row.
-- Check if the placement is safe (no queens on the same row, column, or diagonal).
-- If safe, place a queen and move to the next row. If not, backtrack.
-
-**Code Example**:
-
+**Combinations (choose k, no order, no repeat)**:
 ```python
-def solve_n_queens(n):
-    def is_safe(row, col):
-        return not cols[col] and not diag1[row - col] and not diag2[row + col]
-    
-    def place_queen(row):
-        if row == n:
-            result.append(["".join(row) for row in board])
-            return
-        for col in range(n):
-            if is_safe(row, col):
-                board[row][col] = "Q"
-                cols[col] = diag1[row - col] = diag2[row + col] = True
-                place_queen(row + 1)
-                board[row][col] = "."
-                cols[col] = diag1[row - col] = diag2[row + col] = False
-    
-    result = []
-    board = [["."] * n for _ in range(n)]
-    cols = [False] * n
-    diag1 = [False] * (2 * n - 1)
-    diag2 = [False] * (2 * n - 1)
-    place_queen(0)
-    return result
-
-# Example usage
-print(solve_n_queens(4))
+def dfs(start, path):
+    if len(path) == k:
+        out.append(path[:]); return
+    for i in range(start, n):
+        path.append(nums[i]); dfs(i+1, path); path.pop()
 ```
 
-**Time Complexity**: O(n!), as each row has up to `n` options, but many options are pruned.
-
----
-
-### 4. **Sudoku Solver**
-
-**Problem**: Fill a partially completed 9x9 Sudoku board, ensuring each row, column, and 3x3 sub-box contains unique digits from 1 to 9.
-
-**Solution Approach**:
-- Use backtracking to try each number in each empty cell.
-- If the board remains valid, proceed to the next empty cell; otherwise, backtrack.
-
-**Code Example**:
-
+**Permutations (order matters)**:
 ```python
-def solve_sudoku(board):
-    def is_valid(row, col, num):
-        box_row, box_col = 3 * (row // 3), 3 * (col // 3)
-        return not (num in rows[row] or num in cols[col] or num in boxes[box_row + box_col])
-
-    def place_num(row, col, num):
-        board[row][col] = str(num)
-        rows[row].add(num)
-        cols[col].add(num)
-        boxes[3 * (row // 3) + col // 3].add(num)
-
-    def remove_num(row, col, num):
-        board[row][col] = '.'
-        rows[row].remove(num)
-        cols[col].remove(num)
-        boxes[3 * (row // 3) + col // 3].remove(num)
-
-    def backtrack():
-        for i in range(9):
-            for j in range(9):
-                if board[i][j] == '.':
-                    for num in range(1, 10):
-                        if is_valid(i, j, num):
-                            place_num(i, j, num)
-                            if backtrack():
-                                return True
-                            remove_num(i, j, num)
-                    return False
-        return True
-
-    rows = [set() for _ in range(9)]
-    cols = [set() for _ in range(9)]
-    boxes = [set() for _ in range(9)]
-
-    for i in range(9):
-        for j in range(9):
-            if board[i][j] != '.':
-                num = int(board[i][j])
-                place_num(i, j, num)
-    
-    backtrack()
+def dfs(path, used):
+    if len(path) == n:
+        out.append(path[:]); return
+    for i in range(n):
+        if used[i]: continue
+        used[i] = True; path.append(nums[i])
+        dfs(path, used)
+        path.pop(); used[i] = False
 ```
 
----
+## Skip-duplicates pattern (when input has duplicates)
+```python
+nums.sort()
+# inside the for loop:
+if i > start and nums[i] == nums[i-1]: continue
+```
+This keeps the **first** occurrence as the "representative" of a duplicate group at each depth.
 
-### Summary of Backtracking
+## Variants (one line each)
+- **Subsets II (with dups)** — sort + skip-duplicates pattern.
+- **Permutations II (with dups)** — sort; `if used[i] or (i>0 and nums[i]==nums[i-1] and not used[i-1]): continue`.
+- **Combination sum** — same `start` index allows reuse; advance `i` does not.
+- **Combination sum II** — sort, skip-dup pattern, advance index.
+- **Word search (grid)** — DFS with `visited` set or temporarily replace `g[r][c]` with `#`; restore on return.
+- **N-Queens** — track `cols`, `diag1` (r-c), `diag2` (r+c) as sets for O(1) feasibility.
+- **Sudoku** — pick the cell with fewest candidates (MRV); try each digit.
+- **Palindrome partitioning** — at each index, try every prefix that's a palindrome.
+- **Restore IP addresses** — depth = 4 parts, each ≤ 255, no leading zeros (except `0`).
+- **Generate parentheses** — track open/close counts; constraint `open < n` and `close < open`.
+- **Letter combinations of phone number** — straightforward DFS with mapping.
 
-| **Problem**           | **Complexity** | **Explanation**                                                  |
-|-----------------------|----------------|------------------------------------------------------------------|
-| **Permutations**      | O(n * n!)      | Generates all possible orderings of the elements.                |
-| **Subsets**           | O(2^n)         | Each element has two options: included or excluded.              |
-| **N-Queens**          | O(n!)          | Places queens row by row while checking for conflicts.           |
-| **Sudoku Solver**     | O(9^(n))       | Backtracking approach to fill cells, `n` is the number of blanks.|
+## Edge cases
+- empty input — output `[[]]` (the empty subset) or `[]` depending on problem
+- duplicates → sort + skip-dup pattern (above)
+- "subset" vs "subsequence" vs "substring" — different problems!
+- output collected as list of lists: **must copy `path[:]`** before appending
+- grid backtracking: forgetting to restore the cell mark → wrong answers
+- N-Queens: a queen can attack along **both** diagonals → two sets
+- pruning bound is **mandatory** for N-Queens / Sudoku to be fast enough
 
-Backtracking is powerful but can be computationally expensive. It’s best for problems where an exhaustive search is required, and pruning branches of the search tree early can drastically improve performance.
+## Complexity
+Generally exponential — that's the cost of enumerating all solutions:
+- Subsets: O(2ⁿ · n)
+- Permutations: O(n! · n)
+- Combinations C(n,k): O(C(n,k) · k)
+- N-Queens: O(n!) worst case, much faster with pruning
+- Word search: O(m·n·4^L) worst case
+
+Memory: O(depth) on recursion stack plus output size.
+
+## Gotchas
+- **Copy the path** when appending to results — otherwise all entries point to the same mutating list.
+- **Restore state** after every choice (`path.pop()`, `used[i] = False`, unmark grid cell). The "back" is the whole point.
+- Subset duplicates need the **sorted + skip-dup** pattern; permutation duplicates need a slightly different skip rule (`not used[i-1]`).
+- Increasing the recursion limit may be needed for deep search: `sys.setrecursionlimit(10**6)`.
+- If you find yourself memoizing → it's DP, not backtracking. Don't fight the conversion.

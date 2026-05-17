@@ -1,154 +1,71 @@
-# Sliding window
+# Sliding Window
 
-The **sliding window** technique is a highly efficient algorithm used to solve problems involving arrays or strings, where you are required to examine contiguous subarrays or substrings. This technique helps reduce the complexity of brute-force solutions, often reducing time complexity from \(O(n^2)\) to \(O(n)\). The sliding window approach involves maintaining a window (a subset of elements) that moves (or "slides") across the array to meet the problem's requirements.
+**One-liner.** Maintain `[left, right]` over contiguous elements; expand right, shrink left while invalid.
 
-### Key Concepts of Sliding Window:
+## Visual
+```
+expand →                           shrink ←
+[ a  b  c  a  b  c  b  b ]
+  L─────────────R                  add s[R] each step
+        L───────R                  while invalid, L++ removing s[L]
+```
+Each index enters and leaves at most once → O(n) amortized.
 
-1. **Window Boundaries:** The window has two boundaries or pointers, usually called `left` and `right`. These pointers are used to maintain the size of the window, with the `right` pointer expanding the window, and the `left` pointer shrinking it when necessary.
-  
-2. **Dynamic Window Size:** The size of the window can either be fixed or dynamic depending on the problem:
-   - **Fixed Window Size:** The window remains a fixed length throughout the algorithm.
-   - **Variable Window Size:** The window size changes based on the problem conditions (e.g., expanding to include more elements, shrinking to remove invalid elements).
+## Mental model
+Two synchronized scans that *together* visit each element O(1) times. Think of it as a **streaming filter**: as data flows in, you maintain a "currently valid prefix" by evicting the oldest item until the invariant holds again — same idea as TCP windowing or rate-limit buckets.
 
-3. **Efficient Exploration:** Instead of recalculating results for every possible subarray, the sliding window reuses part of the work done on the previous subarray, making it more efficient.
+## Recognize it
+- "contiguous subarray/substring" + "longest/shortest/sum/count"
+- "at most K distinct" / "exactly K distinct"
+- fixed window of size K
 
-### Types of Sliding Window Problems
+## Pick this over...
+| Instead of | Use sliding window when |
+|---|---|
+| brute O(n²)      | the validity check is monotone in window size |
+| prefix sum      | condition isn't simple additive (e.g. distinct-count) |
+| two pointers    | both pointers advance only forward, same direction |
+| monotonic stack | you don't need "next greater", just a contiguous range |
 
-#### 1. **Fixed Size Sliding Window:**
-
-**Problem:**
-Find the maximum sum of a subarray with a fixed size `k`.
-
-**Solution:**
-Use a sliding window of size `k`. Start with the sum of the first `k` elements, then slide the window by removing the leftmost element and adding the next right element at each step.
-
-**Example:**
-
+## Variable-size skeleton
 ```python
-def max_sum_subarray(arr, k):
-    n = len(arr)
-    if n < k:
-        return None  # if the array size is smaller than k
-
-    # Compute the sum of the first window
-    window_sum = sum(arr[:k])
-    max_sum = window_sum
-
-    # Slide the window over the rest of the array
-    for i in range(k, n):
-        window_sum += arr[i] - arr[i - k]  # add the new element, subtract the old one
-        max_sum = max(max_sum, window_sum)
-    
-    return max_sum
+left, best = 0, 0
+for right in range(n):
+    add(arr[right])
+    while invalid():
+        remove(arr[left]); left += 1
+    best = max(best, right - left + 1)
 ```
 
-**Time Complexity:**
-- O(n), since each element is added and subtracted from the window sum exactly once.
-
----
-
-#### 2. **Variable Size Sliding Window:**
-
-**Problem:**
-Find the smallest subarray with a sum greater than or equal to a given target `S`.
-
-**Solution:**
-In this case, the window size will vary. Start with an empty window and keep expanding the window by moving the `right` pointer to include new elements. Once the sum of the window exceeds or equals `S`, shrink the window by moving the `left` pointer to find the smallest possible subarray that meets the requirement.
-
-**Example:**
-
+## Fixed-size skeleton (size k)
 ```python
-def smallest_subarray_with_sum(arr, S):
-    n = len(arr)
-    min_length = float('inf')
-    current_sum = 0
-    left = 0
-
-    for right in range(n):
-        current_sum += arr[right]  # expand the window by adding the right element
-
-        # Shrink the window as small as possible while the sum is still >= S
-        while current_sum >= S:
-            min_length = min(min_length, right - left + 1)
-            current_sum -= arr[left]  # shrink the window by removing the left element
-            left += 1
-
-    return min_length if min_length != float('inf') else 0
+win = sum(arr[:k]); best = win
+for r in range(k, n):
+    win += arr[r] - arr[r-k]
+    best = max(best, win)
 ```
 
-**Time Complexity:**
-- O(n), as both `left` and `right` pointers only move forward, resulting in linear time complexity.
+## Variants (one line each)
+- **Longest valid**        — update answer *after* shrink.
+- **Shortest valid**       — update answer *inside* the while-shrink loop.
+- **At-most-K distinct**   — shrink while `len(freq) > K`.
+- **Exactly-K distinct**   — `atMost(K) - atMost(K-1)`.
+- **Window max/min**       — monotonic `deque` of indices (front = answer).
+- **String anagram match** — fixed window + `Counter` equality, or "matched chars" counter.
+- **Min window substring** — variable + need-counter + matched-count.
 
----
+## Edge cases
+- `n < k` for fixed window           → return None / 0 / skip
+- empty array / empty string
+- **negative numbers** break "shrink while sum ≥ S" — monotonicity gone, use prefix-sum + deque instead
+- duplicates: `freq[c] -= 1; if freq[c]==0: del freq[c]` to keep `len(freq)` honest
+- window of size 1: usually trivially valid — don't forget to count it
+- "exactly K" must subtract `atMost(K-1)`, not `atMost(K)-atMost(K)`
 
-### Sliding Window Variants:
+## Complexity
+O(n) amortized (each index enters & leaves once), O(Σ) space for freq map.
 
-1. **Longest Substring with Unique Characters:**
-   - Find the length of the longest substring without repeating characters.
-   - **Approach:** Use a variable-sized sliding window, expanding the window with the `right` pointer and shrinking it whenever a repeated character is encountered using the `left` pointer.
-
-   **Example:**
-
-   ```python
-   def length_of_longest_substring(s):
-       char_set = set()
-       left = 0
-       max_length = 0
-
-       for right in range(len(s)):
-           while s[right] in char_set:
-               char_set.remove(s[left])
-               left += 1  # shrink the window
-           char_set.add(s[right])
-           max_length = max(max_length, right - left + 1)
-       
-       return max_length
-   ```
-
-2. **Sliding Window Maximum (Deque Approach):**
-   - Given an array, find the maximum value in every sliding window of size `k`.
-   - **Approach:** Use a deque (double-ended queue) to store indices of array elements. Maintain the window of indices such that the maximum element is always at the front of the deque. As the window slides, remove elements that are out of the window or smaller than the current element.
-
-   **Example:**
-
-   ```python
-   from collections import deque
-
-   def sliding_window_maximum(arr, k):
-       dq = deque()
-       result = []
-
-       for i in range(len(arr)):
-           # Remove elements not within the window
-           if dq and dq[0] < i - k + 1:
-               dq.popleft()
-
-           # Remove elements smaller than the current element
-           while dq and arr[dq[-1]] < arr[i]:
-               dq.pop()
-
-           dq.append(i)
-
-           # Start appending to result after the first window is full
-           if i >= k - 1:
-               result.append(arr[dq[0]])
-
-       return result
-   ```
-
----
-
-### Common Problems Solved Using Sliding Window:
-
-1. **Maximum Sum Subarray of Size K (Fixed Window).**
-2. **Smallest Subarray with a Given Sum (Variable Window).**
-3. **Longest Substring Without Repeating Characters (Variable Window).**
-4. **Sliding Window Maximum (Using Deque).**
-5. **Minimum Window Substring (Finding the smallest window that contains all characters of another string).**
-6. **Subarrays with K Distinct Elements.**
-
-### Sliding Window Insights:
-
-- The sliding window technique is best applied when you need to work with contiguous subarrays or substrings.
-- When the problem involves optimizing a contiguous range (such as finding the maximum, minimum, or checking specific conditions), sliding window significantly reduces the complexity compared to a brute-force approach.
-- The window size can be dynamically adjusted based on the problem's constraints, making it a versatile approach for many types of array/string-based problems.
+## Gotchas
+- Non-monotone validity → sliding window is wrong; fall back to prefix-sum, DP, or segment tree.
+- `Counter` vs `dict`: `Counter()[k]` returns 0 (no KeyError), but `len(Counter)` counts zeros — delete on hit zero.
+- Deque max: pop from back while `arr[back] <= arr[r]`; popleft when `dq[0] <= r - k`.

@@ -1,328 +1,118 @@
-### Linked List
-A **Linked List** is a linear data structure where elements, called **nodes**, are stored in a sequence. Each node contains two components:
-1. **Data**: The value or the data the node holds.
-2. **Next Pointer**: A reference (or pointer) to the next node in the list.
+# Linked List
 
-A **Singly Linked List** allows traversal in only one direction—from the head (first node) to the tail (last node), where the last node’s next pointer points to `null`.
+**One-liner.** Pointer manipulation; the hard part is **not losing the rest of the list** while rewiring.
 
-**Basic Structure of a Singly Linked List Node:**
+## Visual
+```
+Reverse [1→2→3→null]:
 
-```python
-class ListNode:
-    def __init__(self, data):
-        self.data = data
-        self.next = None  # Pointer to the next node
+  step 0:  prev=⊥   curr=[1]→[2]→[3]→⊥
+  step 1:  prev=[1]→⊥        curr=[2]→[3]→⊥
+  step 2:  prev=[2]→[1]→⊥    curr=[3]→⊥
+  step 3:  prev=[3]→[2]→[1]→⊥   curr=⊥          ← return prev
+
+Slow/fast for middle/cycle:
+   [1] → [2] → [3] → [4] → [5]
+    s     ·     ·     ·     ·
+    sf    s             sf            slow at 3 when fast hits end
 ```
 
-### Doubly Linked List
-A **Doubly Linked List (DLL)** is a type of linked list where each node has an extra pointer, called the **previous pointer**, that points to the previous node in the sequence. This allows for bidirectional traversal—both forward and backward through the list.
+## Mental model
+Linked lists are **what arrays would be without indexing** — cheap inserts/deletes, no random access. Same shape as filesystem block chains, kernel free-lists, version-control DAGs (linearized). The interview signal is always "can you rewire without dropping the rest of the chain on the floor?" — and the answer is always *save `next` before you overwrite it*.
 
-**Basic Structure of a Doubly Linked List Node:**
+## Recognize it
+- "reverse / rotate / partition" a list
+- "merge two/K sorted lists"
+- "detect cycle" / "find cycle start"
+- "remove N-th from end"
+- "reorder / palindrome"
+- "deep copy with random pointers"
+- "LRU / LFU cache"
+- explicit pointer surgery requested
 
+## Pick this over...
+| Instead of | Use a linked list when |
+|---|---|
+| array | constant-time insert/remove at known node (no shift) |
+| array | unknown size, you only stream |
+| hash map | order matters AND you need O(1) move-to-front (LRU) |
+| stack of nodes | you can use prev pointers and avoid extra memory |
+
+## Five tricks that solve 80% of problems
+1. **Dummy head** — `dummy = ListNode(0, head)`; return `dummy.next`. Eliminates "head is special" cases.
+2. **Two pointers (slow/fast)** — middle, cycle detection, k-from-end.
+3. **Reverse in place** — three pointers: `prev, curr, nxt = None, head, None`.
+4. **Save next before rewiring** — the universal rule. `nxt = curr.next` *before* `curr.next = something_else`.
+5. **Length pass first** — when you need k-th, length, or alignment.
+
+## Skeletons
+
+**Reverse**:
 ```python
-class DoublyListNode:
-    def __init__(self, data):
-        self.data = data
-        self.next = None  # Pointer to the next node
-        self.prev = None  # Pointer to the previous node
+prev, curr = None, head
+while curr:
+    nxt = curr.next
+    curr.next = prev
+    prev, curr = curr, nxt
+return prev
 ```
 
-**Advantages of a Doubly Linked List:**
-- **Bidirectional Traversal**: You can traverse the list in both directions, which is useful in many scenarios (e.g., iterating through the list backward).
-- **Easier Deletion**: Deleting a node is easier because you have a direct reference to its previous node, eliminating the need for a second traversal.
-  
-**Disadvantages:**
-- Requires extra memory to store the `prev` pointer.
-- Slightly more complex than singly linked lists due to the additional pointer.
-
-### Fast and Slow Pointers (Tortoise and Hare Technique)
-The **Fast and Slow Pointers** technique, also known as the **Tortoise and Hare** algorithm, is a commonly used technique in linked lists to solve several problems efficiently.
-
-In this technique:
-- A **slow pointer** moves one step at a time.
-- A **fast pointer** moves two steps at a time.
-
-This simple approach has powerful applications in problems involving linked lists, especially when you need to detect cycles or find the middle node of a list.
-
-### Key Applications of Fast and Slow Pointers
-
-#### 1. **Detecting Cycles in a Linked List (Cycle Detection)**
-
-**Problem:**
-Given a linked list, determine if it contains a cycle (i.e., the list loops back on itself).
-
-**Solution:**
-Use the fast and slow pointers approach:
-- Initialize both pointers at the head.
-- Move the fast pointer two steps at a time and the slow pointer one step at a time.
-- If there is a cycle, the fast pointer will eventually "lap" the slow pointer (i.e., both will point to the same node).
-- If there’s no cycle, the fast pointer will reach the end (`null`) without meeting the slow pointer.
-
-**Example:**
-
+**Slow / fast (middle / cycle)**:
 ```python
-def has_cycle(head):
-    slow = fast = head
-    while fast and fast.next:
-        slow = slow.next  # slow moves one step
-        fast = fast.next.next  # fast moves two steps
-        if slow == fast:  # cycle detected
-            return True
-    return False
+slow = fast = head
+while fast and fast.next:
+    slow, fast = slow.next, fast.next.next
+# slow is middle (for even length: 2nd middle)
+# if fast meets slow → cycle exists
 ```
 
-**Time Complexity:**
-- O(n), where `n` is the number of nodes in the list, because both pointers traverse the list only once.
-
-#### 2. **Finding the Middle of a Linked List**
-
-**Problem:**
-Given a singly linked list, find the middle node. If there are two middle nodes (in an even-length list), return the second one.
-
-**Solution:**
-Use the fast and slow pointers technique:
-- Initialize both pointers at the head.
-- Move the slow pointer one step at a time and the fast pointer two steps at a time.
-- When the fast pointer reaches the end of the list, the slow pointer will be at the middle node.
-
-**Example:**
-
+**Cycle start (Floyd)**:
 ```python
-def find_middle(head):
-    slow = fast = head
-    while fast and fast.next:
-        slow = slow.next  # slow moves one step
-        fast = fast.next.next  # fast moves two steps
-    return slow  # slow is at the middle node
+# after slow == fast inside cycle:
+p = head
+while p is not slow:
+    p, slow = p.next, slow.next
+return p
 ```
 
-**Time Complexity:**
-- O(n), where `n` is the number of nodes in the list.
-
-#### 3. **Detecting the Start of the Cycle in a Linked List**
-
-**Problem:**
-If a cycle is detected in a linked list, determine the node where the cycle begins.
-
-**Solution:**
-Once a cycle is detected, reset one pointer (say the slow pointer) to the head of the list, while the other pointer (fast) remains where it met the slow pointer. Move both pointers one step at a time. The point where they meet again will be the start of the cycle.
-
-**Example:**
-
+**Merge two sorted**:
 ```python
-def detect_cycle_start(head):
-    slow = fast = head
-    
-    # Detect if there's a cycle
-    while fast and fast.next:
-        slow = slow.next
-        fast = fast.next.next
-        if slow == fast:
-            break
-    else:
-        return None  # No cycle
-
-    # Find the start of the cycle
-    slow = head
-    while slow != fast:
-        slow = slow.next
-        fast = fast.next
-    return slow  # Start of the cycle
+dummy = tail = ListNode(0)
+while a and b:
+    if a.val <= b.val: tail.next, a = a, a.next
+    else:              tail.next, b = b, b.next
+    tail = tail.next
+tail.next = a or b
+return dummy.next
 ```
 
-**Time Complexity:**
-- O(n), where `n` is the number of nodes in the list.
+## Variants (one line each)
+- **Reverse in groups of k** — reverse k nodes, attach tail; if `< k` left, leave as-is (or reverse, per problem).
+- **Reorder list (L0→Ln→L1→Ln-1)** — find middle, reverse second half, weave.
+- **Palindrome list** — same as reorder; compare halves after reversal.
+- **Remove N-th from end** — fast pointer N ahead; advance both till fast at end.
+- **Merge K sorted lists** — heap of `(val, idx, node)`, or divide-and-conquer pairwise merge.
+- **Copy list with random pointer** — hash map `old → new`, or interleave clones in original then split.
+- **Find duplicate number (in [1..n])** — treat array as linked list `i → nums[i]`, run Floyd → cycle start = duplicate.
+- **LRU cache** — `dict` + doubly linked list with sentinel head & tail.
+- **LFU cache** — `dict` of freq → DLL, plus `dict` of key → node; track `minFreq`.
 
-#### 4. **Checking if a Linked List is a Palindrome**
+## Edge cases
+- empty list (`head is None`)
+- single node — middle is itself; reverse returns itself; cycle impossible (unless self-loop)
+- **two nodes** — fast/slow off-by-ones often hide here
+- cycle includes head — Floyd still works
+- when "delete head" — without dummy, you need a special case
+- duplicates of the value to remove — the *value* could appear at head AND in middle
+- losing the tail pointer after rewiring — always save `nxt`
 
-**Problem:**
-Check if a linked list is a palindrome (reads the same forward and backward).
+## Complexity
+Traversal: O(n). Slow/fast: O(n). Merge K with heap: O(N log k). LRU ops: O(1).
+Space: typically O(1) except merge-K-heap (O(k)) and copy-with-random (O(n)).
 
-**Solution:**
-- Use the fast and slow pointer technique to find the middle of the list.
-- Reverse the second half of the list.
-- Compare the first half with the reversed second half to check if they are equal.
-
-**Example:**
-
-```python
-def reverse_list(head):
-    prev = None
-    while head:
-        next_node = head.next
-        head.next = prev
-        prev = head
-        head = next_node
-    return prev
-
-def is_palindrome(head):
-    if not head:
-        return True
-    
-    # Find the middle using fast and slow pointers
-    slow = fast = head
-    while fast and fast.next:
-        slow = slow.next
-        fast = fast.next.next
-    
-    # Reverse the second half of the list
-    second_half = reverse_list(slow)
-    
-    # Compare the first half with the reversed second half
-    first_half = head
-    while second_half:
-        if first_half.data != second_half.data:
-            return False
-      first_half = first_half.next
-        second_half = second_half.next
-    
-    return True
-```
-
-**Time Complexity:**
-- O(n), where `n` is the number of nodes in the list.
-  
----
-
-In a **linked list**, basic operations include inserting, deleting, and searching for elements, as well as traversing the list. The time complexity of each operation depends on the position in the list where the operation is performed and whether the list is singly or doubly linked.
-
-Let’s explore the key operations and their time complexity.
-
-### 1. **Insertion**
-
-Insertion in a linked list can happen in several places: at the head, tail, or in the middle. The operation involves creating a new node and adjusting pointers.
-
-#### a) **Insert at the Head**
-- Insert a new node as the first element in the list.
-  
-**Steps:**
-1. Create a new node.
-2. Point the new node’s `next` pointer to the current head.
-3. Update the head to be the new node.
-
-**Time Complexity:**  
-- **O(1)**, because only a few pointer changes are required, regardless of the size of the list.
-
-#### b) **Insert at the Tail**
-- Insert a new node at the end of the list.
-
-**Steps:**
-1. Traverse the list to find the tail (last node).
-2. Set the tail’s `next` pointer to the new node.
-3. Set the new node’s `next` to `None` (or `null`).
-
-**Time Complexity:**
-- **O(n)**, where `n` is the number of nodes in the list. You must traverse the entire list to find the last node.
-
-**Note:** In a **doubly linked list** with a pointer to the tail, insertion at the tail can be done in **O(1)** by directly modifying the tail’s `next` and the new node’s `prev`.
-
-#### c) **Insert at a Specific Position**
-- Insert a new node at a specific index `k` in the list.
-
-**Steps:**
-1. Traverse the list to the `k-1` node.
-2. Adjust pointers to insert the new node at the correct position.
-
-**Time Complexity:**
-- **O(n)**, since you may need to traverse up to `n` nodes to find the position where the new node is inserted.
-
-### 2. **Deletion**
-
-Deletion in a linked list also depends on the node's position (head, tail, or middle).
-
-#### a) **Delete from the Head**
-- Remove the first node in the list.
-
-**Steps:**
-1. Set the head to be the next node of the current head.
-
-**Time Complexity:**
-- **O(1)**, because only the head pointer needs to be updated.
-
-#### b) **Delete from the Tail**
-- Remove the last node in the list.
-
-**Steps:**
-1. Traverse the list to the second-last node.
-2. Set the second-last node’s `next` to `None`.
-
-**Time Complexity:**
-- **O(n)**, as you must traverse the list to reach the second-last node.
-
-**Note:** In a **doubly linked list**, if there is a pointer to the tail, deletion from the tail can be done in **O(1)**.
-
-#### c) **Delete from a Specific Position**
-- Remove the node at a specific index `k`.
-
-**Steps:**
-1. Traverse the list to the `k-1` node.
-2. Adjust the pointers of the `k-1` node to skip the `k`-th node.
-
-**Time Complexity:**
-- **O(n)**, as you need to traverse the list to find the node before the one being deleted.
-
-### 3. **Search**
-
-Searching for an element involves traversing the list to find a node with a particular value.
-
-**Steps:**
-1. Start from the head and traverse the list.
-2. Compare each node's value with the target.
-3. Return the node if found, or return `null`/`None` if the element is not present.
-
-**Time Complexity:**
-- **O(n)**, where `n` is the number of nodes in the list. In the worst case, you might need to search through the entire list.
-
-### 4. **Traversal**
-
-Traversal means visiting each node in the list, typically for tasks like printing the list or calculating the length.
-
-**Steps:**
-1. Start from the head.
-2. Move to the next node until you reach the end (`None`).
-
-**Time Complexity:**
-- **O(n)**, as you need to visit each node once.
-
-### 5. **Reversing a Linked List**
-
-Reversing a linked list means changing the direction of all pointers so that the last node becomes the head, and the head becomes the tail.
-
-**Steps:**
-1. Traverse the list and reverse the `next` pointers for each node.
-2. Maintain three pointers: `prev`, `current`, and `next`.
-3. At the end, set the last node as the new head.
-
-**Time Complexity:**
-- **O(n)**, as each node is visited once to reverse its pointer.
-
-### 6. **Finding the Middle of a Linked List**
-
-Using the **fast and slow pointers** technique, you can find the middle of a linked list without knowing its length in advance.
-
-**Steps:**
-1. Initialize two pointers: one slow (moving one step) and one fast (moving two steps).
-2. When the fast pointer reaches the end, the slow pointer will be at the middle.
-
-**Time Complexity:**
-- **O(n)**, as each pointer moves through the list once.
-
-### Summary of Linked List Operations and Time Complexity
-
-| **Operation**                    | **Time Complexity** (Singly Linked List) | **Time Complexity** (Doubly Linked List) |
-|-----------------------------------|------------------------------------------|------------------------------------------|
-| Insert at Head                    | O(1)                                     | O(1)                                     |
-| Insert at Tail                    | O(n)                                     | O(1) (with tail pointer)                 |
-| Insert at Specific Position       | O(n)                                     | O(n)                                     |
-| Delete from Head                  | O(1)                                     | O(1)                                     |
-| Delete from Tail                  | O(n)                                     | O(1) (with tail pointer)                 |
-| Delete from Specific Position     | O(n)                                     | O(n)                                     |
-| Search for an Element             | O(n)                                     | O(n)                                     |
-| Traversal                         | O(n)                                     | O(n)                                     |
-| Reverse the List                  | O(n)                                     | O(n)                                     |
-| Find Middle (Fast and Slow Pointers)| O(n)                                    | O(n)                                     |
-
-### Key Points:
-- **Singly linked lists** are simpler but less efficient for operations like deletion from the tail or bidirectional traversal.
-- **Doubly linked lists** offer more efficient operations for certain tasks (like tail deletion and bidirectional traversal) but require more memory to store an additional pointer (`prev`).
-- Many operations, especially insertion, deletion, and search, can have a time complexity of **O(n)** due to the need to traverse the list.
+## Gotchas
+- Forgetting `dummy.next = head` before the loop turns "remove from front" into a NPE.
+- `tail.next = a or b` works because either `a` or `b` is `None` at that point — clean and idiomatic.
+- For middle: even-length lists have two middles; clarify which you want.
+- For "remove n-th from end" with `n == length`: dummy node is the savior.
+- LRU: the **doubly** linked part is what makes O(1) deletion possible — singly fails.

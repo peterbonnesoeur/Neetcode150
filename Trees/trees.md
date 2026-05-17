@@ -1,245 +1,157 @@
-### Tree Problems Overview
+# Trees
 
-Trees are a fundamental data structure in computer science, and one of the most common tree types is the **Binary Search Tree (BST)**. In addition to basic operations like insertion and deletion, we often need to perform tree traversal techniques like **Depth-First Search (DFS)** and **Breadth-First Search (BFS)** to explore nodes, solve problems, and implement algorithms. Let’s dive into key tree operations, focusing on the **Binary Search Tree (BST)** and traversal strategies, along with their complexity and use cases.
+**One-liner.** Recursive structure — most problems are "do X to root, recurse on children, combine".
 
----
+## Visual
+```
+            4
+          /   \
+         2     6        Pre-order : 4 2 1 3 6 5 7     (root, L, R)
+        / \   / \       In-order  : 1 2 3 4 5 6 7     (L, root, R)  ← sorted for BST
+       1   3 5   7      Post-order: 1 3 2 5 7 6 4     (L, R, root)
+                        BFS level : 4 | 2 6 | 1 3 5 7
+```
+Height *h* is what matters: balanced ⇒ h ≈ log n, skewed ⇒ h = n (everything degenerates to a list).
 
-## 1. **Binary Search Tree (BST) Insert and Remove**
+## Mental model
+Trees are **recursive containers**: every subtree is itself a tree with the same shape of question. The interview pattern is "compute a value for me from values computed for my children" (post-order). Real systems mirror this: filesystems, DOM, database B-trees, AST — same recursive walks, just bigger fanout.
 
-A **Binary Search Tree** (BST) is a binary tree where each node has:
-- A **left child** that contains values less than the parent node.
-- A **right child** that contains values greater than the parent node.
+## Recognize it
+- "binary tree" / "BST" / "n-ary tree"
+- "depth / height / diameter"
+- "lowest common ancestor"
+- "serialize / deserialize"
+- "validate" / "check property"
+- "build tree from traversals"
 
-### Insert Operation in BST
+## Pick the right traversal
+| You need... | Use |
+|---|---|
+| sorted order from BST | **in-order** (L, root, R) |
+| copy / serialize / pre-compute parent first | **pre-order** (root, L, R) |
+| delete / aggregate from children | **post-order** (L, R, root) |
+| level-by-level / shortest path in tree | **BFS** (queue) |
+| bounded depth, want to avoid recursion limit | iterative DFS with stack |
+| O(1) extra space on binary tree | **Morris traversal** |
 
-To insert a node into a BST, you follow the **binary search property** and recursively or iteratively place the new node in the correct position.
+## Skeletons
 
-#### Recursive Insert:
-
+**Recursive DFS (post-order — most common in "compute on subtree")**:
 ```python
-class TreeNode:
-    def __init__(self, val=0):
-        self.val = val
-        self.left = None
-        self.right = None
-
-def insert_bst(root, val):
-    if root is None:
-        return TreeNode(val)
-    if val < root.val:
-        root.left = insert_bst(root.left, val)
-    else:
-        root.right = insert_bst(root.right, val)
-    return root
+def dfs(node):
+    if not node: return base_value
+    L = dfs(node.left)
+    R = dfs(node.right)
+    return combine(node.val, L, R)
 ```
 
-**Steps**:
-- Start at the root.
-- Compare the value to insert with the root’s value.
-- If the value is smaller, move left; if it is larger, move right.
-- Insert the value when you find an empty spot (i.e., `None`).
-
-**Time Complexity**:
-- **Best/Average Case**: O(log n) for balanced trees (as you halve the search space at each step).
-- **Worst Case**: O(n) for skewed trees (like inserting in a sorted order, creating a linked list).
-
-#### Iterative Insert:
-
+**Iterative in-order (BST sorted scan)**:
 ```python
-def insert_bst_iterative(root, val):
-    if root is None:
-        return TreeNode(val)
-    
-    current = root
-    while current:
-        if val < current.val:
-            if current.left is None:
-                current.left = TreeNode(val)
-                break
-            current = current.left
-        else:
-            if current.right is None:
-                current.right = TreeNode(val)
-                break
-            current = current.right
-    return root
+st, cur = [], root
+while cur or st:
+    while cur:
+        st.append(cur); cur = cur.left
+    cur = st.pop()
+    yield cur.val
+    cur = cur.right
 ```
 
-**Pattern**: Both recursive and iterative insertion techniques rely on binary search, navigating left or right based on comparisons.
-
-### Remove Operation in BST
-
-The remove operation in a BST is more complex because it has to maintain the BST property after the removal. There are three possible cases:
-1. **Node to be removed is a leaf** (no children).
-2. **Node to be removed has one child** (left or right).
-3. **Node to be removed has two children** (left and right).
-
-#### Recursive Remove:
-
-```python
-def remove_bst(root, val):
-    if root is None:
-        return None
-    
-    if val < root.val:
-        root.left = remove_bst(root.left, val)
-    elif val > root.val:
-        root.right = remove_bst(root.right, val)
-    else:  # Node found
-        if not root.left:  # Case 1 & 2: No left child
-            return root.right
-        if not root.right:  # Case 1 & 2: No right child
-            return root.left
-        
-        # Case 3: Two children
-        min_larger_node = find_min(root.right)  # Find the smallest node in the right subtree
-        root.val = min_larger_node.val  # Replace the current node's value with the successor's value
-        root.right = remove_bst(root.right, min_larger_node.val)  # Delete the successor
-        
-    return root
-
-def find_min(node):
-    while node.left:
-        node = node.left
-    return node
-```
-
-**Time Complexity**:
-- **Best/Average Case**: O(log n) for balanced trees.
-- **Worst Case**: O(n) for skewed trees.
-
----
-
-## 2. **Depth First Search (DFS)**
-
-**DFS** is a tree/graph traversal technique where you explore as far along a branch as possible before backtracking. It can be implemented in three common orders for binary trees:
-- **Pre-order** (Root, Left, Right)
-- **In-order** (Left, Root, Right)
-- **Post-order** (Left, Right, Root)
-
-### Recursive DFS (In-Order Traversal Example):
-
-```python
-def in_order_dfs(root):
-    if root:
-        in_order_dfs(root.left)
-        print(root.val)  # Process the root
-        in_order_dfs(root.right)
-```
-
-### Iterative DFS (Using Stack):
-
-Instead of recursion, DFS can also be implemented iteratively using an explicit **stack**.
-
-```python
-def iterative_in_order_dfs(root):
-    stack = []
-    current = root
-    
-    while current or stack:
-        while current:
-            stack.append(current)
-            current = current.left
-        
-        current = stack.pop()
-        print(current.val)  # Process the root
-        current = current.right
-```
-
-### Use Cases:
-- **In-Order**: Used for BST traversal to get the elements in sorted order.
-- **Pre-Order**: Useful for creating a copy of the tree or in prefix expression evaluation.
-- **Post-Order**: Used in deleting or freeing nodes in memory.
-
-**Time Complexity**: O(n) for all DFS variants, where `n` is the number of nodes in the tree.
-
-**Space Complexity**: O(h), where `h` is the height of the tree (worst case O(n) in unbalanced trees and O(log n) in balanced trees).
-
----
-
-## 3. **Breadth First Search (BFS)**
-
-**BFS** explores all the nodes at the present depth before moving on to the nodes at the next depth level. It is typically implemented using a **queue** (FIFO).
-
-### Iterative BFS (Level Order Traversal):
-
+**Level-order BFS**:
 ```python
 from collections import deque
-
-def bfs_level_order(root):
-    if not root:
-        return
-    
-    queue = deque([root])
-    while queue:
-        node = queue.popleft()  # Dequeue the front node
-        print(node.val)  # Process the node
-        if node.left:
-            queue.append(node.left)  # Enqueue the left child
-        if node.right:
-            queue.append(node.right)  # Enqueue the right child
+q = deque([root]) if root else deque()
+while q:
+    sz = len(q)                      # snapshot one level
+    for _ in range(sz):
+        n = q.popleft()
+        if n.left:  q.append(n.left)
+        if n.right: q.append(n.right)
 ```
 
-### Use Cases:
-- **Level Order Traversal**: BFS is naturally suited for problems requiring a level-wise exploration of nodes, such as finding the shortest path in an unweighted graph, or determining the minimum depth of a binary tree.
+**BST insert / search / delete** — navigate by `val < node.val`. Delete with two children: replace with in-order successor (`min(right)`), then delete from right subtree.
 
-**Time Complexity**: O(n), where `n` is the number of nodes in the tree.
-  
-**Space Complexity**: O(w), where `w` is the maximum width of the tree (maximum number of nodes at any level).
+## Morris traversal (O(1) space, in-order)
 
----
+**Why it exists.** Recursive in-order uses O(h) stack; iterative uses an explicit stack of size O(h). Morris does it with **zero auxiliary memory** by temporarily reusing the tree's own `null` right-pointers as "threads" back to the in-order successor.
 
-## 4. **BST Sets and Maps**
+**Visual** — at any node `cur`, the trick is the **rightmost node of the left subtree (= the in-order predecessor of `cur`)**:
+```
+        cur                              cur
+       /   \                            /   \
+      L     R       step 1:            L     R
+       \                                \
+        ...P                             ...P
+            \_________ thread ___________↗
 
-In many applications, **BST-based sets** and **maps** (dictionaries) are built on the underlying structure of balanced binary search trees like AVL or Red-Black Trees, allowing for logarithmic time complexity for common operations such as **insert**, **remove**, and **search**.
+We thread P.right → cur. Then go left to process the whole left subtree.
+When we eventually walk back through P.right, we find ourselves at `cur` again,
+visit it, undo the thread, and go right.
+```
 
-### Example of a BST-based Set:
-
-A BST can be used to implement a set, where each node stores a unique value. Inserting, removing, and searching for elements in the set will follow the same rules as a BST.
-
-### Example of a BST-based Map (Dictionary):
-
-A BST can be extended to store key-value pairs, where the keys are used for comparison during traversal. This is how many dictionaries (maps) are implemented internally in systems where a balanced BST is used.
-
-- **Insertion** and **lookup** are based on the key, with O(log n) time complexity for both balanced trees like AVL or Red-Black Trees.
-
----
-
-## 5. **Iterative Depth First Search (DFS)**
-
-While recursive DFS is straightforward, an iterative approach using a **stack** is often preferred in environments with limited stack space or where explicit control of recursion is needed.
-
-### Iterative Pre-order DFS Example:
-
+**Algorithm** (in-order):
 ```python
-def iterative_pre_order_dfs(root):
-    if not root:
-        return
-    
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        print(node.val)  # Process the node
-        if node.right:
-            stack.append(node.right)  # Push right child first
-        if node.left:
-            stack.append(node.left)  # Push left child next
+def morris_inorder(root):
+    cur = root
+    while cur:
+        if cur.left is None:
+            yield cur.val            # no left → visit, go right
+            cur = cur.right
+        else:
+            # find in-order predecessor (rightmost in left subtree)
+            pre = cur.left
+            while pre.right and pre.right is not cur:
+                pre = pre.right
+
+            if pre.right is None:    # first time here → thread & descend left
+                pre.right = cur
+                cur = cur.left
+            else:                    # second time → unthread, visit, go right
+                pre.right = None
+                yield cur.val
+                cur = cur.right
 ```
 
-### Use Cases:
-- Iterative DFS is often used in graph traversal or in situations where recursion depth could become problematic.
-  
-**Time Complexity**: O(n) for traversing all nodes in the tree.
+**Why each node is visited at most O(1) times overall**: each edge is traversed at most 3 times (once down, once up via thread, once to detect & remove the thread). Total work = O(n).
 
-**Space Complexity**: O(h) for storing nodes on the stack, where `h` is the height of the tree (can be O(log n) for balanced trees or O(n) for skewed trees).
+**Pre-order Morris** — same skeleton, but `yield cur.val` **before** going left the first time (when you create the thread), not when you remove it.
 
----
+**Post-order Morris** — harder; usually done via *reverse pre-order* of a mirrored tree, then reverse the output. Most interviews don't expect this version.
 
-### Summary of Patterns and Complexity:
+### Edge cases & gotchas specific to Morris
+- The tree is **temporarily mutated** during the walk. If another thread reads it mid-traversal, it sees the threads — Morris is *not* concurrency-safe.
+- If the traversal is **aborted mid-loop** (exception, break), threads remain → tree is corrupted. Wrap in try/finally and clean up if that's a concern.
+- "Predecessor lookup is O(h)" — but amortized, the whole traversal is still O(n).
+- For BSTs specifically, Morris gives you **sorted iteration in O(1) space** — the textbook win.
+- **When to actually use it in an interview**: only if asked "can you do this without recursion *and* without a stack?" Otherwise the iterative-stack version is shorter and clearer.
 
-| **Operation**              | **Time Complexity** (Balanced BST) | **Time Complexity** (Unbalanced BST) |
-|----------------------------|------------------------------------|-------------------------------------|
-| **Insert (BST)**            | O(log n)                          | O(n)                                |
-| **Remove (BST)**            | O(log n)                          | O(n)                                |
-| **DFS (In-order, Pre-order)**| O(n)                              | O(n)                                |
-| **BFS (Level Order)**       | O(n)                              | O(n
+## Variants (one line each)
+- **Diameter** — post-order returning depth; track `max(L+R)` globally.
+- **Balanced** — post-order returning depth or `-1` (sentinel for unbalanced).
+- **Max path sum** — at each node, gain = `max(0, L) + max(0, R) + val`; return only one side up.
+- **LCA in BST** — first node where `p.val ≤ node.val ≤ q.val`.
+- **LCA in binary tree** — post-order; if both sides non-null, this node is LCA.
+- **Validate BST** — pass down `(low, high)` bounds; check `low < val < high`.
+- **Build from preorder + inorder** — root is `preorder[0]`; split inorder by it; recurse with index map.
+- **Serialize/deserialize** — pre-order with `#` for null; deserialize with iterator.
+- **Right side view** — BFS, take last of each level (or DFS pre-order tracking depth).
+- **K-th smallest in BST** — in-order, stop at k.
+
+## Edge cases
+- empty tree (`root is None`) — return identity (0 / True / [] / None)
+- single node — height = 0 or 1 (clarify the convention!)
+- skewed tree → recursion depth = n → Python `RecursionError` at ~1000 (raise limit or go iterative)
+- nodes with duplicate values — affects BST definition (`<` vs `<=`)
+- "balanced" definition varies (every node vs root only)
+- negative values in "max path sum" — `max(0, side)` to drop negative branches
+- LCA where p or q is itself an ancestor — base case `node == p or node == q` returns node
+
+## Complexity
+DFS/BFS: O(n) time, O(h) space (h = height). Balanced h = log n, skewed h = n.
+BST ops: O(log n) balanced, O(n) worst (skewed).
+
+## Gotchas
+- `sys.setrecursionlimit(10**6)` for skewed trees in interview environment.
+- BFS by level: snapshot `len(q)` *before* the inner loop, not after.
+- Morris traversal: re-links the tree temporarily — restore links on second visit.
+- "Path sum" problems: clarify root-to-leaf vs any-to-any path.
+- BST property holds for the *whole subtree*, not just immediate children — always pass bounds.

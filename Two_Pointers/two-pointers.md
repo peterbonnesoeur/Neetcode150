@@ -1,70 +1,83 @@
-# Two pointers
+# Two Pointers
 
-Two pointers problems typically involve maintaining two distinct indices (pointers) to traverse a data structure, usually an array or string. These pointers allow you to efficiently solve problems related to searching, sorting, or subarray/substring analysis. Here are two common two-pointers problems and techniques to solve them:
+**One-liner.** Two indices walk a sequence; their movement rule encodes the invariant you care about.
 
-## 1. Two Sum – Sorted Array (Pair with Target Sum)
-**Problem**: Given a sorted array, find two numbers such that their sum equals a given target. The array is sorted in ascending order, and you need to return the indices of the two numbers.
-
-**Solution using Two Pointers:**
-
-Use two pointers, one starting at the beginning (left) and the other at the end (right) of the array.
-If the sum of the numbers at these two pointers is equal to the target, you return the indices.
-If the sum is less than the target, move the left pointer to the right to increase the sum.
-If the sum is greater than the target, move the right pointer to the left to decrease the sum.
-Continue until the pair is found or the pointers cross.
-**Example:
-**
-```python
-def two_sum_sorted(arr, target):
-    left, right = 0, len(arr) - 1
-    while left < right:
-        current_sum = arr[left] + arr[right]
-        if current_sum == target:
-            return left, right
-        elif current_sum < target:
-            left += 1
-        else:
-            right -= 1
-    return None
+## Visual
 ```
-**Time Complexity:**
-O(n), since each pointer only moves once from one end to the other.
-1. Container With Most Water
-Problem: You are given an array of positive integers representing heights of lines drawn on a 2D plane. The width between two lines is the distance between their indices. Find the maximum amount of water a container can store, where the container is formed by two lines and the width between them.
+Opposite ends (sum/palindrome/container):
+  [ 1  3  4  6  8  9 11 ]
+    L→              ←R       move the side that's "wrong"
 
-**Solution using Two Pointers:
-**
-- Use two pointers, one at the leftmost line and the other at the rightmost line.
-- The area formed between the two lines is determined by the shorter line height and the distance between the two pointers.
-- Calculate the area and keep track of the maximum area encountered.
-- Move the pointer corresponding to the shorter line inward, as moving the longer line won't increase the container size.
-- Repeat until the pointers meet.
-Example:
-
-```python
-def max_area(heights):
-    left, right = 0, len(heights) - 1
-    max_area = 0
-    while left < right:
-        height = min(heights[left], heights[right])
-        width = right - left
-        current_area = height * width
-        max_area = max(max_area, current_area)
-        
-        if heights[left] < heights[right]:
-            left += 1
-        else:
-            right -= 1
-    return max_area
+Same direction (slow/fast, dedupe):
+  [ a  a  b  b  c  d  d ]
+    s→f→                     write at s only on unique
 ```
-Time Complexity:
 
-**O(n)**, because each pointer moves inward once until they meet.
-Common Techniques in Two Pointers Problems:
-Opposite Ends Traversal:
+## Mental model
+Replace an O(n²) nested loop with a **single pass** by exploiting an invariant: each pointer move *strictly reduces the search space*. In interviews this is your go-to when "sorted" appears or O(n) is required.
 
-Use two pointers starting from opposite ends of the array and move them towards each other. This technique is useful when you need to maximize or minimize something (like in the Container with Most Water problem).
-Sliding Window Approach:
+## Recognize it
+- "sorted array" + "pair / triplet / target sum"
+- "palindrome" / "reverse in place"
+- "partition" / "in-place dedupe" / "move zeros"
+- "container / trapping water" — opposite ends
+- "merge two sorted ..." — same-direction
 
-In some cases, the two pointers are both on the same side, and one pointer moves forward to expand the window while the other moves to shrink the window, such as when you're searching for subarrays or substrings with specific properties.
-Both problems illustrate how to efficiently process arrays or strings with minimal extra space, using the two-pointers technique to reduce the time complexity to linear time.
+## Pick this over...
+| Instead of | Use two pointers when |
+|---|---|
+| hash map (O(n) space) | array is sorted **or** you can sort cheaply and don't need original indices |
+| sliding window | both pointers don't move in same direction, OR window isn't contiguous |
+| binary search | you need O(n) not O(n log n), AND a monotone pair-rule exists |
+| nested loop O(n²) | the pair condition is monotone in pointer position |
+
+## Three skeletons
+
+**Opposite ends** (sorted, pair sum / palindrome / container):
+```python
+l, r = 0, len(a) - 1
+while l < r:
+    if cond(a[l], a[r]): ...
+    elif move_left:  l += 1
+    else:            r -= 1
+```
+
+**Same direction / fast-slow** (cycle, kth-from-end, dedupe):
+```python
+slow = 0
+for fast in range(len(a)):
+    if keep(a[fast]):
+        a[slow] = a[fast]; slow += 1
+```
+
+**Merge two sequences**:
+```python
+i = j = 0
+while i < n and j < m:
+    if a[i] <= b[j]: out.append(a[i]); i += 1
+    else:            out.append(b[j]); j += 1
+out += a[i:] + b[j:]
+```
+
+## Variants (one line each)
+- **3Sum** — sort, fix `i`, two-pointer on `i+1..n-1`; skip dup `i` and dup `l`/`r` after a hit.
+- **Trap rainwater** — track `lmax`, `rmax`; move the smaller side.
+- **Remove duplicates in place** — slow/fast, write at `slow` only when new.
+- **Linked list cycle (Floyd)** — `slow=slow.next; fast=fast.next.next`; meet ⇒ cycle.
+- **Sort colors (Dutch flag)** — three pointers `lo, mid, hi`.
+
+## Edge cases
+- `n < 2` — return early
+- **duplicates** in 3Sum/kSum: skip while `a[l]==a[l+1]` after recording a hit (both sides!)
+- empty / single element / all equal
+- integer overflow on sum (not an issue in Python, but mention in interview)
+- unsorted input when the technique requires sorted — sort first (costs O(n log n))
+- "return indices of *original* array" — sorting destroys indices; use hash map instead
+
+## Complexity
+O(n) after sort; O(n log n) total if you must sort. O(1) extra space (no aux structures).
+
+## Gotchas
+- Opposite-ends only works when moving the chosen pointer is **provably non-decreasing/non-increasing** in objective (proof by contradiction = the interview question).
+- `while l < r` vs `l <= r` — pair problems want strict `<` (no self-pair).
+- For floyd's cycle: to find cycle *start*, reset one pointer to head, advance both by 1; meet = start.

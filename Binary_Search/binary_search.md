@@ -1,136 +1,82 @@
-# Binary Search: A Powerful Algorithm
+# Binary Search
 
-Binary search is an efficient algorithm for solving problems involving searching for elements in a sorted array or making decisions over a range of values. It reduces the time complexity to **O(log n)** by repeatedly halving the search space.
+**One-liner.** Repeatedly halve a search space where a **monotone predicate** holds.
 
-## Common Binary Search Problems and Techniques
+## Visual
+```
+predicate: [ F F F F F | T T T T T ]    ← lower-bound = first T
+                       ^
+                  the boundary you're hunting
 
-### 1. Finding an Element in a Sorted Array
-**Problem**:  
-Given a sorted array and a target value, determine if the target exists in the array. If it does, return its index; otherwise, return `-1`.
-
-**Solution**:
-1. Set two pointers: `low` at the beginning and `high` at the end of the array.
-2. Find the middle index: `mid = low + (high - low) // 2`.
-3. Compare the value at `arr[mid]` with the target:
-   - If it matches, return `mid`.
-   - If the target is smaller, search the left half (`high = mid - 1`).
-   - If the target is larger, search the right half (`low = mid + 1`).
-4. Repeat until `low > high`, meaning the element is not found.
-
-**Example**:
-```python
-def binary_search(arr, target):
-    low, high = 0, len(arr) - 1
-    while low <= high:
-        mid = low + (high - low) // 2
-        if arr[mid] == target:
-            return mid
-        elif arr[mid] < target:
-            low = mid + 1
-        else:
-            high = mid - 1
-    return -1
+each step:           lo─────────hi
+                          mid
+   if pred(mid): hi = mid       (boundary is ≤ mid)
+   else:         lo = mid + 1   (boundary is > mid)
 ```
 
-**Time Complexity**:  
-**O(log n)**, as the search space is halved at each step.
+## Mental model
+The trick isn't "sorted array" — it's **monotonicity**. Anywhere you can phrase "feasible(x) is monotone in x" (Koko speed, ship capacity, allocation size), you can binary search the *answer space*. In real systems this is how you binary-search a deployment rollout for the breakpoint, or scale a knob to find capacity limits.
 
----
+## Recognize it
+- sorted array + lookup / bound
+- "minimum X such that feasible(X)" / "maximum X such that feasible(X)" (binary search **on the answer**)
+- 2D matrix with sorted rows & cols
+- rotated sorted array
+- O(log n) demanded by constraints (n ≥ 10⁵, target O(log) hinted)
 
-### 2. Find the First Occurrence of a Target in a Sorted Array
-**Problem**:  
-Find the index of the first occurrence of a target value in a sorted array. If the target does not exist, return `-1`.
+## Pick this over...
+| Instead of | Use binary search when |
+|---|---|
+| linear scan | data is sorted **or** predicate is monotone |
+| sort + scan | answer space is huge but predicate is cheap (e.g. Koko bananas) |
+| two pointers | the move rule isn't monotone in a single direction |
+| heap     | you want a single value, not k-smallest streaming |
 
-**Solution**:
-1. Perform a binary search to find the target.
-2. When a match is found:
-   - Store the index (`result = mid`).
-   - Continue searching the left half (`high = mid - 1`).
-3. Return the stored index after the search is complete.
-
-**Example**:
+## The one skeleton you should memorize (lower-bound)
 ```python
-def find_first_occurrence(arr, target):
-    low, high = 0, len(arr) - 1
-    result = -1
-    while low <= high:
-        mid = low + (high - low) // 2
-        if arr[mid] == target:
-            result = mid  # store the index
-            high = mid - 1  # search the left half
-        elif arr[mid] < target:
-            low = mid + 1
-        else:
-            high = mid - 1
-    return result
+lo, hi = 0, len(a)              # half-open: hi = len(a), NOT len(a)-1
+while lo < hi:
+    mid = (lo + hi) // 2
+    if pred(mid):   hi = mid    # pred true ⇒ answer is ≤ mid
+    else:           lo = mid + 1
+return lo                       # first index where pred is True (== len(a) if none)
+```
+Define `pred` so that the array (or value space) looks like `[F, F, F, T, T, T]`. The skeleton returns the **first T**. For "last F", return `lo - 1`.
+
+## Binary search on the answer
+```python
+def feasible(x): ...            # monotone in x
+lo, hi = lo_bound, hi_bound
+while lo < hi:
+    mid = (lo + hi) // 2
+    if feasible(mid): hi = mid  # if you want the minimum feasible x
+    else:             lo = mid + 1
+return lo
 ```
 
-**Time Complexity**:  
-**O(log n)**, as the search space is halved in each iteration.
+## Variants (one line each)
+- **`bisect_left` / `bisect_right`** — built-in; left = first `>= t`, right = first `> t`.
+- **Search insert position** — `bisect_left(a, t)`.
+- **First / last occurrence** — `bisect_left` / `bisect_right - 1`.
+- **Rotated sorted** — at each step decide which half is sorted, then check if target lies in it.
+- **2D matrix sorted both ways** — start top-right; go left if too big, down if too small (O(n+m)).
+- **Find peak** — compare `a[mid]` with `a[mid+1]`; move toward larger side.
+- **Median of two sorted arrays** — binary search the partition on the smaller array.
+- **Koko bananas / ship within D days** — binary search on speed/capacity with feasibility check.
 
----
+## Edge cases
+- **off-by-one**: pick ONE template (half-open above) and never mix; mid overflow uses `lo + (hi-lo)//2` in C++/Java (Python is fine).
+- empty array (`len == 0`) — skeleton returns 0 (treat as "insert at front").
+- all equal / target less than min / greater than max
+- duplicates: `bisect_left` vs `bisect_right` decides which boundary you get.
+- **infinite loop**: forgetting `lo = mid + 1` when `lo == mid` (closed-interval bug).
+- rotated array with duplicates → worst case O(n) (can't decide which half is sorted).
+- "binary search on answer" requires **proving monotonicity** of `feasible` — write it down in the interview.
 
-### Common Techniques in Binary Search Problems
+## Complexity
+O(log n) per search; O(log A · cost(feasible)) for binary-on-answer where A = answer range.
 
-#### Binary Search on Answer
-Binary search can find a decision boundary instead of an exact value. Examples include:
-- Finding the smallest or largest possible solution that satisfies a condition.
-
-**Example Problem**:  
-Given an array of `0`s and `1`s where the transition happens from `0` to `1`, find the first index of `1`.
-
-**Solution**:
-```python
-def find_first_one(arr):
-    low, high = 0, len(arr) - 1
-    while low <= high:
-        mid = low + (high - low) // 2
-        if arr[mid] == 1:
-            high = mid - 1  # look for earlier 1
-        else:
-            low = mid + 1  # look for first 1 in the right half
-    return low if low < len(arr) and arr[low] == 1 else -1
-```
-
----
-
-### 3. Finding the Square Root of a Number (Without Built-in Functions)
-**Problem**:  
-Compute the integer square root of a non-negative integer `x`.
-
-**Solution**:
-1. Define the range `[0, x]`.
-2. Use binary search:
-   - Compute `mid * mid` for each `mid`.
-   - If `mid * mid == x`, return `mid`.
-   - If `mid * mid < x`, move `low` to `mid + 1`.
-   - If `mid * mid > x`, move `high` to `mid - 1`.
-3. Return `high` for the integer part of the square root.
-
-**Example**:
-```python
-def square_root(x):
-    if x < 2:
-        return x
-    low, high = 1, x // 2
-    while low <= high:
-        mid = low + (high - low) // 2
-        if mid * mid == x:
-            return mid
-        elif mid * mid < x:
-            low = mid + 1
-        else:
-            high = mid - 1
-    return high  # The integer part of the square root
-```
-
-**Time Complexity**:  
-**O(log x)**, as the range is halved at each step.
-
----
-
-### Common Variations of Binary Search
-- **Lower/Upper Bound Search**: Find the first or last occurrence of an element or the boundary where a condition holds.
-- **Binary Search on Monotonic Functions**: Apply binary search to minimize or maximize solutions in problems with a monotonic behavior.
-
-Binary search is particularly useful in problems involving sorted structures or narrowing down a decision boundary in large search spaces.
+## Gotchas
+- The hardest part is **defining the predicate**, not the loop. Spend 80% of time on `feasible`.
+- "Lower bound" returns `len(a)` when no element satisfies — don't index without a guard.
+- Closed `[lo, hi]` vs half-open `[lo, hi)` — half-open is fewer bugs; stick with it.
